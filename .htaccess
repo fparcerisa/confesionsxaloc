@@ -1,0 +1,7 @@
+Options -Indexes
+DirectoryIndex index.php
+
+# No servir la configuración ni ficheros ocultos
+<FilesMatch "^(config\.php|config\.example\.php|\..*)$">
+    Require all denied
+</FilesMatch>
