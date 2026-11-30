@@ -10,6 +10,8 @@ date_default_timezone_set(cfg('zona_horaria', 'Europe/Madrid'));
 
 require_once __DIR__ . '/calendario.php';
 require_once __DIR__ . '/layout.php';
+require_once __DIR__ . '/correo.php';
+require_once __DIR__ . '/excel.php';
 
 // ---------- Sesión ----------
 $__https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -152,7 +154,22 @@ function migrar(PDO $pdo): void
             clave TEXT PRIMARY KEY,
             valor TEXT
         );
+        CREATE TABLE IF NOT EXISTS avisos_enviados (
+            evento_id  INTEGER NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            enviado    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (evento_id, usuario_id)
+        );
     ");
+    // Columnas añadidas en versiones posteriores
+    $cols = array_column($pdo->query('PRAGMA table_info(usuarios)')->fetchAll(), 'name');
+    if (!in_array('avisos', $cols, true)) {
+        $pdo->exec('ALTER TABLE usuarios ADD COLUMN avisos INTEGER NOT NULL DEFAULT 1');
+    }
+    $cols = array_column($pdo->query('PRAGMA table_info(eventos)')->fetchAll(), 'name');
+    if (!in_array('celebrante', $cols, true)) {
+        $pdo->exec("ALTER TABLE eventos ADD COLUMN celebrante TEXT NOT NULL DEFAULT ''");
+    }
 }
 
 function hay_usuarios(): bool

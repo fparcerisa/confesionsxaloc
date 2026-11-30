@@ -140,11 +140,21 @@ foreach ($visibles as $i => $ev):
     </div>
     <div class="info">
       <div class="titulo">
-        <?= e($ev['titulo']) ?>
+        <?= e($ev['titulo']) ?> <span class="hora">· <?= e($ev['hora']) ?><span class="h"> h</span></span>
         <?php if ($ev['tipo'] === 'fiesta'): ?><span class="etq etq-fiesta">Precepte</span><?php endif; ?>
         <?php if ($ev['tipo'] === 'extra' || $ev['tipo'] === 'especial'): ?><span class="etq">Especial</span><?php endif; ?>
       </div>
-      <div class="meta"><?= e($ev['hora']) ?> h · <?= e(cuando($ev['fecha'])) ?><?= $ev['nota'] !== '' ? ' · ' . e($ev['nota']) : '' ?></div>
+      <?php
+        $linea2 = [];
+        if ($ev['celebrante'] !== '') {
+            $linea2[] = '<span class="celebrante">Celebra ' . e($ev['celebrante']) . '</span>';
+        }
+        $linea2[] = '<span class="cuando">' . e(cuando($ev['fecha'])) . '</span>';
+        if ($ev['nota'] !== '') {
+            $linea2[] = '<span class="nota-ev">' . e($ev['nota']) . '</span>';
+        }
+      ?>
+      <div class="meta"><?= implode('<span class="sep"> · </span>', $linea2) ?></div>
       <div class="quien">
         <?php if ($lista): ?>
           <?php foreach ($lista as $t): ?>

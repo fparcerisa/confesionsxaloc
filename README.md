@@ -40,6 +40,24 @@ php -S localhost:8000
 
 I obre <http://localhost:8000>.
 
+## Recordatoris per correu
+
+Cada sacerdot que hagi posat el seu correu rep un avís **el dia abans** de cada missa on està apuntat (ho pot desactivar a «El meu compte»).
+
+1. A `config.php`, omple `url_app` i la secció `correu`:
+   - `'metode' => 'mail'` fa servir el correu del servidor (funciona a la majoria d’allotjaments).
+   - `'metode' => 'smtp'` envia des d’un compte de correu (Gmail amb «contrasenya d’aplicació», Office 365, el del domini…).
+2. A *Administració → Sacerdots*, prem «Enviar-me un correu de prova» per comprovar-ho.
+3. Programa l’enviament diari amb **cron** (per exemple a les 10:00):
+
+   ```
+   0 10 * * *  php /ruta/a/confesionsxaloc/recordatoris.php
+   ```
+
+   Si el servidor no té cron, posa una clau a `clau_cron` i fes que un servei com cron-job.org visiti cada dia `https://la-teva-web/recordatoris.php?clau=LA_CLAU`.
+
+Cada avís s’envia una sola vegada, encara que el procés s’executi més d’un cop.
+
 ## Còpies de seguretat
 
 N’hi ha prou de desar de tant en tant el fitxer `data/confesiones.sqlite`.

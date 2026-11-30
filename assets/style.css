@@ -60,6 +60,8 @@ h2 { font-size: 1.1rem; margin: 0 0 .8rem; }
 .info { min-width: 0; }
 .titulo { font-weight: 600; font-size: 1rem; }
 .meta { color: var(--suave); font-size: .88rem; }
+.celebrante { font-weight: 500; color: var(--azul-2); }
+.titulo .hora { font-weight: 600; color: var(--texto); white-space: nowrap; }
 .quien { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .persona { display: inline-flex; align-items: center; gap: 4px; background: var(--verde); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: .88rem; font-weight: 600; }
 .persona::before { content: "✓"; font-size: .8em; opacity: .9; }
@@ -69,6 +71,8 @@ h2 { font-size: 1.1rem; margin: 0 0 .8rem; }
 .etq { display: inline-block; margin-left: 4px; font-size: .62rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 5px; background: #e8edf5; color: var(--azul-2); vertical-align: middle; }
 .etq-fiesta { background: var(--crema); color: #7a5a12; }
 .etq-gris { background: #eee; color: #777; }
+.etq-avis { background: var(--ambar-f); color: var(--ambar); }
+.aviso-nota { color: var(--ambar); margin: 0; }
 .evento .btn { padding: 7px 14px; font-size: .9rem; border-radius: 8px; }
 
 /* Botones */
@@ -98,6 +102,7 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--texto);
 input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; color: var(--texto); }
 input:focus, select:focus { outline: 2px solid var(--azul-2); outline-offset: 0; }
 input:disabled { background: var(--fondo); }
+label > input:not([type=checkbox]), label > select { width: 100%; min-width: 0; }
 .nota { color: var(--suave); font-size: .9rem; }
 .lista-simple { margin: 0; padding-left: 18px; }
 .lista-simple li { margin: 4px 0; }
@@ -137,8 +142,19 @@ details form { margin-top: 8px; }
   .evento .btn { padding: 7px 11px; font-size: .88rem; }
   .sub { font-size: .9rem; }
   .sub .desc { display: none; }
+  .evento .h { display: none; }
+  .contenedor { padding: 0 8px; }
+  .evento { grid-template-columns: 38px 1fr auto; gap: 8px; padding: 8px 8px; }
+  .evento .titulo { font-size: .93rem; }
+  .evento .accion .btn { padding: 7px 8px; font-size: .84rem; }
+  .evento .titulo .etq { display: none; }
+  .evento .meta .cuando, .evento .meta .cuando + .sep, .evento .meta .sep:has(+ .cuando) { display: none; }
+  .evento .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .8rem; }
+  .evento .accion .btn { padding: 7px 9px; }
+  .evento .etq { font-size: .56rem; padding: 0 4px; }
   h1 { font-size: 1.2rem; margin: .7rem 0 .1rem; }
   .evento.proximo .titulo::before { content: none; }
   .quien { margin-top: 3px; }
   .persona { padding: 1px 9px; }
 }
+.vista-previa li { margin: 6px 0; }

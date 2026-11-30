@@ -87,8 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!hora_valida($hora) || post('titulo') === '') {
                 aviso('Revisa l’hora i el títol.', 'error');
             } else {
-                $pdo->prepare('UPDATE eventos SET hora = ?, titulo = ?, nota = ? WHERE id = ?')
-                    ->execute([$hora, post('titulo'), post('nota'), $id]);
+                $pdo->prepare('UPDATE eventos SET hora = ?, titulo = ?, celebrante = ?, nota = ? WHERE id = ?')
+                    ->execute([$hora, post('titulo'), post('celebrante'), post('nota'), $id]);
                 aviso('Missa actualitzada.');
             }
             break;
@@ -129,6 +129,77 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'quitar':
             $pdo->prepare('DELETE FROM turnos WHERE evento_id = ? AND usuario_id = ?')->execute([$id, (int)post('usuario_id')]);
             aviso('Sacerdot tret de la missa.');
+            break;
+
+        case 'correo_prueba':
+            if ($yo['email'] === '') {
+                aviso('Posa primer el teu correu a «El meu compte».', 'error');
+                break;
+            }
+            $err = enviar_correo($yo['email'], 'Prova de correu · ' . cfg('nombre', 'Confessions'),
+                "Hola, {$yo['nombre']}:\n\nSi llegeixes això, els correus de l’aplicació funcionen.\n");
+            aviso($err === '' ? "Correu de prova enviat a {$yo['email']}. Mira la safata (i el correu brossa)." : "No s’ha pogut enviar: $err", $err === '' ? 'ok' : 'error');
+            break;
+
+        case 'recordatorios':
+            $log = enviar_recordatorios();
+            aviso(implode(' · ', $log), str_contains(implode(' ', $log), 'ERROR') ? 'error' : 'ok');
+            break;
+
+        case 'importar_excel':
+            $f = $_FILES['excel'] ?? null;
+            if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 10 * 1024 * 1024) {
+                aviso('No s’ha rebut cap fitxer (o és massa gran).', 'error');
+                break;
+            }
+            try {
+                $r = interpretar_excel_celebrantes(leer_xlsx($f['tmp_name']));
+            } catch (Throwable $ex) {
+                aviso($ex->getMessage(), 'error');
+                break;
+            }
+            $buscar = $pdo->prepare("SELECT * FROM eventos WHERE fecha = ? AND cancelado = 0 AND tipo IN ('domingo', 'fiesta', 'extra') ORDER BY hora");
+            // Vigília: misa especial del vespre anterior (p. ex. Missa del Gall el 24 per a la casella del 25)
+            $vigilia = $pdo->prepare("SELECT * FROM eventos WHERE fecha = ? AND cancelado = 0 AND tipo = 'especial' AND hora >= '16:00' ORDER BY hora LIMIT 1");
+            $items = [];
+            foreach ($r['dias'] as $dia => $codigo) {
+                $fecha = sprintf('%04d-%02d-%02d', $r['anio'], $r['mes'], $dia);
+                // «MB/JA»: si el dia abans hi ha una missa de vigília, el primer nom és per a aquesta
+                $partes = preg_split('/\s*\/\s*/', trim($codigo));
+                if (count($partes) > 1) {
+                    $vigilia->execute([(new DateTimeImmutable($fecha))->modify('-1 day')->format('Y-m-d')]);
+                    if ($ev = $vigilia->fetch()) {
+                        $codVig = array_shift($partes);
+                        $items[] = ['id' => (int)$ev['id'], 'fecha' => $ev['fecha'], 'hora' => $ev['hora'], 'titulo' => $ev['titulo'],
+                            'antes' => $ev['celebrante'], 'codigo' => $codVig, 'nombre' => nombres_desde_iniciales($codVig, $r['leyenda'])];
+                        $codigo = implode('/', $partes);
+                    }
+                }
+                $buscar->execute([$fecha]);
+                foreach ($buscar->fetchAll() as $ev) {
+                    $items[] = ['id' => (int)$ev['id'], 'fecha' => $fecha, 'hora' => $ev['hora'], 'titulo' => $ev['titulo'],
+                        'antes' => $ev['celebrante'], 'codigo' => $codigo, 'nombre' => nombres_desde_iniciales($codigo, $r['leyenda'])];
+                }
+            }
+            $_SESSION['import'] = ['mes' => ucfirst(MESES[$r['mes']]) . ' ' . $r['anio'], 'fila' => $r['fila'],
+                'dias' => count($r['dias']), 'items' => $items];
+            if (!$items) {
+                aviso('He llegit l’Excel, però cap dia coincideix amb les misses de l’aplicació.', 'error');
+            }
+            $volver = 'admin.php?s=misas#importar';
+            break;
+
+        case 'aplicar_import':
+            $upd = $pdo->prepare('UPDATE eventos SET celebrante = ? WHERE id = ?');
+            foreach ($_SESSION['import']['items'] ?? [] as $it) {
+                $upd->execute([$it['nombre'], $it['id']]);
+            }
+            aviso(count($_SESSION['import']['items'] ?? []) . ' celebrants desats.');
+            unset($_SESSION['import']);
+            break;
+
+        case 'descartar_import':
+            unset($_SESSION['import']);
             break;
 
         case 'regenerar':
@@ -189,6 +260,21 @@ cabecera('Administració', 'admin');
 </section>
 
 <section class="tarjeta">
+  <h2>Recordatoris per correu</h2>
+  <p class="nota">
+    Cada sacerdot amb correu rep un avís el dia abans de les misses on està apuntat.
+    Mètode configurat: <strong><?= e(cfg('correu', [])['metode'] ?? 'mail') ?></strong>.
+    Darrera execució: <strong><?= e(db()->query("SELECT valor FROM meta WHERE clave = 'recordatorios'")->fetchColumn() ?: 'mai') ?></strong>.
+  </p>
+  <form method="post" class="botones">
+    <?= csrf_campo() ?>
+    <input type="hidden" name="volver" value="admin.php?s=sacerdotes">
+    <button class="btn btn-sec btn-peq" name="accion" value="correo_prueba">Enviar-me un correu de prova</button>
+    <button class="btn btn-sec btn-peq" name="accion" value="recordatorios" title="Envia ara els avisos de les misses de demà que encara no s’hagin enviat">Enviar ara els avisos de demà</button>
+  </form>
+</section>
+
+<section class="tarjeta">
   <h2>Sacerdots</h2>
   <div class="tabla">
     <?php foreach ($usuarios as $x): ?>
@@ -199,6 +285,7 @@ cabecera('Administració', 'admin');
           <?php if ($x['es_admin']): ?><span class="etq">Admin</span><?php endif; ?>
           <?php if (!$x['activo']): ?><span class="etq etq-gris">Desactivat</span><?php endif; ?>
           <span class="meta"><?= (int)$x['proximas'] ?> properes</span>
+          <?php if ($x['activo'] && $x['email'] === ''): ?><span class="etq etq-avis">Sense correu</span><?php elseif ($x['activo'] && !$x['avisos']): ?><span class="etq etq-gris">Sense avisos</span><?php endif; ?>
         </div>
         <details>
           <summary>Editar</summary>
@@ -266,6 +353,40 @@ cabecera('Administració', 'admin');
   </section>
 </div>
 
+<section class="tarjeta" id="importar">
+  <h2>Celebrants del mes (Excel)</h2>
+  <?php $imp = $_SESSION['import'] ?? null; if ($imp && $imp['items']): ?>
+    <p class="nota">
+      <strong><?= e($imp['mes']) ?></strong> · fila «<?= e($imp['fila']) ?>».
+      L’Excel té <?= (int)$imp['dias'] ?> dies amb celebrant; aquests coincideixen amb misses de l’aplicació
+      (la resta són misses entre setmana, que aquí no surten):
+    </p>
+    <ul class="lista-simple vista-previa">
+      <?php foreach ($imp['items'] as $it): ?>
+        <li>
+          <strong><?= e(fecha_larga($it['fecha'])) ?></strong> · <?= e($it['hora']) ?> h · <?= e($it['titulo']) ?>
+          → <span class="celebrante"><?= e($it['nombre']) ?></span> <span class="meta">(<?= e($it['codigo']) ?>)</span>
+          <?php if ($it['antes'] !== '' && $it['antes'] !== $it['nombre']): ?><span class="meta">· abans: <?= e($it['antes']) ?></span><?php endif; ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+    <form method="post" class="botones">
+      <?= csrf_campo() ?>
+      <input type="hidden" name="volver" value="<?= e($volverMisas) ?>">
+      <button class="btn" name="accion" value="aplicar_import">Desar aquests celebrants</button>
+      <button class="btn btn-sec" name="accion" value="descartar_import">Descartar</button>
+    </form>
+  <?php else: ?>
+    <p class="nota">Puja l’Excel mensual de misses. Es llegeix la fila «<?= e(cfg('excel_fila', 'XALOC 8.15')) ?>…» i la llegenda d’inicials, i abans de desar-ho veuràs com queda.</p>
+    <form method="post" enctype="multipart/form-data" class="botones">
+      <?= csrf_campo() ?>
+      <input type="hidden" name="accion" value="importar_excel">
+      <input type="file" name="excel" accept=".xlsx,.xlsm" required>
+      <button class="btn">Llegir l’Excel</button>
+    </form>
+  <?php endif; ?>
+</section>
+
 <section class="tarjeta">
   <div class="cab-tarjeta">
     <h2>Misses de les properes <?= $semanas ?> setmanes</h2>
@@ -284,7 +405,7 @@ cabecera('Administració', 'admin');
       <div class="fila <?= $ev['cancelado'] ? 'inactivo' : '' ?> <?= !$lista && !$ev['cancelado'] ? 'fila-falta' : '' ?>" id="ev<?= (int)$ev['id'] ?>">
         <div class="fila-principal">
           <strong><?= e(fecha_larga($ev['fecha'])) ?></strong>
-          <span><?= e($ev['hora']) ?> h · <?= e($ev['titulo']) ?></span>
+          <span><?= e($ev['hora']) ?> h · <?= e($ev['titulo']) ?><?= $ev['celebrante'] !== '' ? ' · <em>celebra ' . e($ev['celebrante']) . '</em>' : '' ?></span>
           <?php if ($ev['tipo'] === 'fiesta'): ?><span class="etq etq-fiesta">Precepte</span><?php endif; ?>
           <?php if ($ev['tipo'] === 'extra' || $ev['tipo'] === 'especial'): ?><span class="etq">Especial</span><?php endif; ?>
           <?php if ($ev['cancelado']): ?><span class="etq etq-gris">Cancel·lada</span><?php endif; ?>
@@ -326,6 +447,7 @@ cabecera('Administració', 'admin');
             <input type="hidden" name="volver" value="<?= e($volverMisas) ?>">
             <label>Hora <input type="time" name="hora" value="<?= e($ev['hora']) ?>" required></label>
             <label>Títol <input name="titulo" value="<?= e($ev['titulo']) ?>" required></label>
+            <label>Celebrant <input name="celebrante" value="<?= e($ev['celebrante']) ?>" placeholder="Mn. Pere"></label>
             <label>Nota <input name="nota" value="<?= e($ev['nota']) ?>"></label>
             <button class="btn">Desar</button>
           </form>

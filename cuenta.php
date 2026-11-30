@@ -12,7 +12,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($nombre === '') {
             aviso('El nom no pot estar buit.', 'error');
         } else {
-            $pdo->prepare('UPDATE usuarios SET nombre = ?, email = ? WHERE id = ?')->execute([$nombre, post('email'), $u['id']]);
+            $email = post('email');
+            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                aviso('L’adreça de correu no és vàlida.', 'error');
+                redirigir('cuenta.php');
+            }
+            $pdo->prepare('UPDATE usuarios SET nombre = ?, email = ?, avisos = ? WHERE id = ?')
+                ->execute([$nombre, $email, post('avisos') ? 1 : 0, $u['id']]);
             aviso('Dades desades.');
         }
     } elseif (post('accion') === 'clave') {
@@ -63,6 +69,10 @@ cabecera('El meu compte', 'cuenta');
       <label>Usuari <input value="<?= e($u['usuario']) ?>" disabled></label>
       <label>Nom que veuen els altres <input name="nombre" value="<?= e($u['nombre']) ?>" required></label>
       <label>Correu <input type="email" name="email" value="<?= e($u['email']) ?>"></label>
+      <label class="check"><input type="checkbox" name="avisos" value="1" <?= $u['avisos'] ? 'checked' : '' ?>> Envia’m un correu el dia abans de cada missa on estic apuntat</label>
+      <?php if ($u['avisos'] && $u['email'] === ''): ?>
+        <p class="nota aviso-nota">Posa el teu correu per rebre els recordatoris.</p>
+      <?php endif; ?>
       <button class="btn">Desar</button>
     </form>
   </section>

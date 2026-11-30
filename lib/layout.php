@@ -12,7 +12,7 @@ function cabecera(string $titulo = '', string $activa = ''): void
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($titulo ? "$titulo · $nombre" : $nombre) ?></title>
-<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/style.css?v=13">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f3a5f'/><path d='M14 6h4v6h6v4h-6v10h-4V16H8v-4h6z' fill='%23f3e6c4'/></svg>">
 </head>
 <body>

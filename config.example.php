@@ -28,6 +28,34 @@ return [
     // Es pot veure la llista de properes misses sense entrar amb usuari?
     'ver_sin_login' => true,
 
+    // Adreça pública de l’aplicació (surt als correus). Exemple: 'https://confessions.xaloc.org'
+    'url_app' => '',
+
+    /*
+     * Correus de recordatori (el dia abans de cada missa a qui hi està apuntat).
+     *   metode: 'mail' fa servir la funció mail() del servidor (funciona a la majoria d’allotjaments);
+     *           'smtp' envia a través d’un compte de correu (Gmail, Office 365, el del domini…);
+     *           'cap' desactiva els correus.
+     * Per a Gmail cal una «contrasenya d’aplicació»: smtp.gmail.com, port 587, seguretat 'tls'.
+     */
+    'correu' => [
+        'metode'           => 'mail',
+        'remitent'         => 'no-reply@exemple.org',
+        'nom_remitent'     => 'Confessions Xaloc',
+        'smtp_host'        => '',
+        'smtp_port'        => 587,
+        'smtp_seguretat'   => 'tls',   // 'tls' (port 587), 'ssl' (port 465) o 'cap'
+        'smtp_usuari'      => '',
+        'smtp_contrasenya' => '',
+    ],
+
+    // Clau per poder llançar els recordatoris des d’una adreça web
+    // (recordatoris.php?clau=...), per als servidors sense cron. Buida = desactivat.
+    'clau_cron' => '',
+
+    // Excel mensual de celebrants: text amb què comença la fila de les misses del col·legi
+    'excel_fila' => 'XALOC 8.15',
+
     // Fitxer de la base de dades (es crea sol). La carpeta ha de tenir permís d’escriptura.
     'db' => __DIR__ . '/data/confesiones.sqlite',
 
