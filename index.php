@@ -86,6 +86,9 @@ $visibles = array_values(array_filter($eventos, function ($ev) use ($filtro, $tu
 
 cabecera('Properes misses', 'inicio');
 ?>
+<?php if ($u): ?>
+<section class="tarjeta caixa-avisos" data-avisos="banner" hidden></section>
+<?php endif; ?>
 
 <section class="resumen">
   <h1>Properes misses</h1>

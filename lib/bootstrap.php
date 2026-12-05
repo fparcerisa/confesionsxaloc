@@ -12,6 +12,7 @@ require_once __DIR__ . '/calendario.php';
 require_once __DIR__ . '/layout.php';
 require_once __DIR__ . '/correo.php';
 require_once __DIR__ . '/excel.php';
+require_once __DIR__ . '/push.php';
 
 // ---------- Sesión ----------
 $__https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -170,6 +171,25 @@ function migrar(PDO $pdo): void
     if (!in_array('celebrante', $cols, true)) {
         $pdo->exec("ALTER TABLE eventos ADD COLUMN celebrante TEXT NOT NULL DEFAULT ''");
     }
+    // Notificaciones al móvil
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS push_subs (
+            id          INTEGER PRIMARY KEY,
+            usuario_id  INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            endpoint    TEXT NOT NULL UNIQUE,
+            dispositivo TEXT NOT NULL DEFAULT '',
+            ultimo_id   INTEGER NOT NULL DEFAULT 0,
+            creado      TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS notificaciones (
+            id         INTEGER PRIMARY KEY,
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            titulo     TEXT NOT NULL,
+            texto      TEXT NOT NULL,
+            url        TEXT NOT NULL DEFAULT 'index.php',
+            creado     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+    ");
     // Enlace personal de acceso (sin contraseña)
     $cols = array_column($pdo->query('PRAGMA table_info(usuarios)')->fetchAll(), 'name');
     if (!in_array('token', $cols, true)) {

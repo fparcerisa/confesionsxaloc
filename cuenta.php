@@ -47,6 +47,8 @@ cabecera('El meu compte', 'cuenta');
 ?>
 <h1>El meu compte</h1>
 
+<section class="tarjeta caixa-avisos" data-avisos="compte"><strong>📱 Avisos al mòbil</strong><p class="nota">Carregant…</p></section>
+
 <section class="tarjeta">
   <h2>Les meves properes confessions</h2>
   <?php if (!$mios): ?>
@@ -69,9 +71,9 @@ cabecera('El meu compte', 'cuenta');
       <label>Usuari <input value="<?= e($u['usuario']) ?>" disabled></label>
       <label>Nom que veuen els altres <input name="nombre" value="<?= e($u['nombre']) ?>" required></label>
       <label>Correu <input type="email" name="email" value="<?= e($u['email']) ?>"></label>
-      <label class="check"><input type="checkbox" name="avisos" value="1" <?= $u['avisos'] ? 'checked' : '' ?>> Envia’m un correu el dia abans de cada missa on estic apuntat</label>
-      <?php if ($u['avisos'] && $u['email'] === ''): ?>
-        <p class="nota aviso-nota">Posa el teu correu per rebre els recordatoris.</p>
+      <label class="check"><input type="checkbox" name="avisos" value="1" <?= $u['avisos'] ? 'checked' : '' ?>> Avisa’m el dia abans de cada missa on estic apuntat</label>
+      <?php if ($u['avisos'] && $u['email'] === '' && !tiene_notificaciones((int)$u['id'])): ?>
+        <p class="nota aviso-nota">Activa els avisos al mòbil (a dalt) o posa el teu correu per rebre els recordatoris.</p>
       <?php endif; ?>
       <button class="btn">Desar</button>
     </form>

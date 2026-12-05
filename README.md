@@ -41,6 +41,17 @@ php -S localhost:8000
 
 I obre <http://localhost:8000>.
 
+## Avisos al mòbil (notificacions)
+
+El dia abans de cada missa, cada sacerdot apuntat rep una **notificació al mòbil**.
+Cadascú l’activa a «El meu compte» → «Activar els avisos».
+
+- **Android (Chrome):** n’hi ha prou d’obrir l’aplicació i activar-los.
+- **iPhone (iOS 16.4 o posterior):** primer cal *Compartir → Afegir a la pantalla d’inici*, obrir l’aplicació des d’aquesta icona i activar-los allà.
+
+Funciona amb *Web Push* estàndard, sense serveis externs: les claus es creen soles la primera vegada.
+Cal HTTPS. Qui no tingui cap dispositiu activat rep el recordatori per correu (si n’ha posat).
+
 ## Recordatoris per correu
 
 Cada sacerdot que hagi posat el seu correu rep un avís **el dia abans** de cada missa on està apuntat (ho pot desactivar a «El meu compte»).

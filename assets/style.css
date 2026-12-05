@@ -163,3 +163,9 @@ details form { margin-top: 8px; }
 .enlace-acceso { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .enlace-acceso input { flex: 1 1 260px; min-width: 0; font-size: .8rem; padding: 5px 8px; color: var(--suave); }
 .enlace-acceso .en-linea { display: inline-flex; gap: 6px; }
+
+/* Avisos al mòbil */
+.caixa-avisos { border-left: 4px solid var(--azul-2); }
+.caixa-avisos p { margin: .4rem 0; }
+.caixa-avisos .botones { display: flex; flex-wrap: wrap; gap: 6px; }
+[hidden] { display: none !important; }

@@ -125,7 +125,8 @@ function enviar_recordatorios(): array
         FROM turnos t
         JOIN eventos e  ON e.id = t.evento_id
         JOIN usuarios u ON u.id = t.usuario_id
-        WHERE e.fecha = ? AND e.cancelado = 0 AND u.activo = 1 AND u.avisos = 1 AND u.email <> ''
+        WHERE e.fecha = ? AND e.cancelado = 0 AND u.activo = 1 AND u.avisos = 1
+          AND (u.email <> '' OR EXISTS (SELECT 1 FROM push_subs ps WHERE ps.usuario_id = u.id))
           AND NOT EXISTS (SELECT 1 FROM avisos_enviados a WHERE a.evento_id = e.id AND a.usuario_id = u.id)
         ORDER BY e.hora");
     $st->execute([$manana]);
@@ -141,10 +142,28 @@ function enviar_recordatorios(): array
     foreach ($pendientes as $p) {
         $otros->execute([$p['evento_id'], $p['usuario_id']]);
         $companeros = $otros->fetchAll(PDO::FETCH_COLUMN);
+        // 1r: notificació al mòbil. Només si no té cap dispositiu activat, per correu.
+        $titulo = 'Demà confesses · ' . $p['hora'] . ' h';
+        $texto = $p['titulo'] . ($p['celebrante'] !== '' ? ' · celebra ' . $p['celebrante'] : '')
+               . ($companeros ? '. També hi ' . (count($companeros) === 1 ? 'va' : 'van') . ': ' . implode(', ', $companeros) : '')
+               . '. Si no hi pots anar, entra i treu-te’n.';
+        if (tiene_notificaciones((int)$p['usuario_id'])) {
+            $n = notificar((int)$p['usuario_id'], $titulo, $texto, 'index.php?ver=mias');
+            if ($n > 0) {
+                $marcar->execute([$p['evento_id'], $p['usuario_id']]);
+                $registro[] = "Notificació a {$p['nombre']} ($n dispositius): {$p['fecha']} {$p['hora']}";
+                continue;
+            }
+            $registro[] = "No s’ha pogut notificar {$p['nombre']}; es prova per correu.";
+        }
+        if ($p['email'] === '') {
+            $registro[] = "ERROR: {$p['nombre']} no té ni notificacions ni correu.";
+            continue;
+        }
         $error = enviar_correo($p['email'], 'Recordatori: demà confesses a la missa de les ' . $p['hora'] . ' h', texto_recordatorio($p, $companeros));
         if ($error === '') {
             $marcar->execute([$p['evento_id'], $p['usuario_id']]);
-            $registro[] = "Enviat a {$p['nombre']} <{$p['email']}>: {$p['fecha']} {$p['hora']}";
+            $registro[] = "Correu a {$p['nombre']} <{$p['email']}>: {$p['fecha']} {$p['hora']}";
         } else {
             $registro[] = "ERROR amb {$p['nombre']} <{$p['email']}>: $error";
         }

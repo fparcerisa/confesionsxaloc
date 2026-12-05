@@ -241,7 +241,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ================== Datos ==================
-$usuarios = $pdo->prepare('SELECT u.*, (SELECT COUNT(*) FROM turnos t JOIN eventos e ON e.id = t.evento_id WHERE t.usuario_id = u.id AND e.fecha >= ? AND e.cancelado = 0) AS proximas
+$usuarios = $pdo->prepare('SELECT u.*, (SELECT COUNT(*) FROM turnos t JOIN eventos e ON e.id = t.evento_id WHERE t.usuario_id = u.id AND e.fecha >= ? AND e.cancelado = 0) AS proximas,
+                                (SELECT COUNT(*) FROM push_subs ps WHERE ps.usuario_id = u.id) AS moviles
                          FROM usuarios u ORDER BY u.activo DESC, u.nombre');
 $usuarios->execute([$hoy]);
 $usuarios = $usuarios->fetchAll();
@@ -291,10 +292,10 @@ cabecera('Administració', 'admin');
 </section>
 
 <section class="tarjeta">
-  <h2>Recordatoris per correu</h2>
+  <h2>Recordatoris</h2>
   <p class="nota">
-    Cada sacerdot amb correu rep un avís el dia abans de les misses on està apuntat.
-    Mètode configurat: <strong><?= e(cfg('correu', [])['metode'] ?? 'mail') ?></strong>.
+    El dia abans de cada missa, cada sacerdot apuntat rep una <strong>notificació al mòbil</strong>
+    (l’activa ell mateix a «El meu compte»). Qui no l’hagi activada rep el recordatori per correu, si en té.
     Darrera execució: <strong><?= e(db()->query("SELECT valor FROM meta WHERE clave = 'recordatorios'")->fetchColumn() ?: 'mai') ?></strong>.
   </p>
   <form method="post" class="botones">
@@ -316,7 +317,7 @@ cabecera('Administració', 'admin');
           <?php if ($x['es_admin']): ?><span class="etq">Admin</span><?php endif; ?>
           <?php if (!$x['activo']): ?><span class="etq etq-gris">Desactivat</span><?php endif; ?>
           <span class="meta"><?= (int)$x['proximas'] ?> properes</span>
-          <?php if ($x['activo'] && $x['email'] === ''): ?><span class="etq etq-avis">Sense correu</span><?php elseif ($x['activo'] && !$x['avisos']): ?><span class="etq etq-gris">Sense avisos</span><?php endif; ?>
+          <?php if ($x['activo'] && !$x['avisos']): ?><span class="etq etq-gris">Sense avisos</span><?php elseif ($x['activo'] && $x['moviles'] > 0): ?><span class="etq">📱 Avisos al mòbil</span><?php elseif ($x['activo'] && $x['email'] !== ''): ?><span class="etq etq-gris">Avisos per correu</span><?php elseif ($x['activo']): ?><span class="etq etq-avis">Sense avisos (ni mòbil ni correu)</span><?php endif; ?>
         </div>
         <?php if ($x['activo']): ?>
         <div class="enlace-acceso">
