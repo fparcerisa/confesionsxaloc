@@ -20,20 +20,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'crear_usuario':
             $nombre = post('nombre');
             $usuario = post('usuario');
+            $email = post('email');
+            $esAdmin = post('es_admin') ? 1 : 0;
             $clave = $_POST['clave'] ?? '';
             if ($nombre === '' || !preg_match('/^[A-Za-z0-9._-]{3,40}$/', $usuario)) {
                 aviso('Posa un nom i un usuari vàlid (3–40 lletres, números, punt o guionet, sense espais).', 'error');
-            } elseif (strlen($clave) < 8) {
-                aviso('La contrasenya inicial ha de tenir almenys 8 caràcters.', 'error');
+            } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                aviso('L’adreça de correu no és vàlida.', 'error');
+            } elseif ($clave !== '' && strlen($clave) < 8) {
+                aviso('La contrasenya ha de tenir almenys 8 caràcters (o deixa-la buida).', 'error');
             } else {
                 try {
-                    $pdo->prepare('INSERT INTO usuarios (nombre, usuario, email, hash, es_admin) VALUES (?, ?, ?, ?, ?)')
-                        ->execute([$nombre, $usuario, post('email'), password_hash($clave, PASSWORD_DEFAULT), post('es_admin') ? 1 : 0]);
-                    aviso("Compte creat per a $nombre. Passa-li l’usuari «{$usuario}» i la contrasenya.");
+                    $pdo->prepare('INSERT INTO usuarios (nombre, usuario, email, hash, es_admin, token) VALUES (?, ?, ?, ?, ?, ?)')
+                        ->execute([$nombre, $usuario, $email, $clave === '' ? '' : password_hash($clave, PASSWORD_DEFAULT), $esAdmin, nuevo_token()]);
+                    $nuevo = $pdo->query('SELECT * FROM usuarios WHERE id = ' . (int)$pdo->lastInsertId())->fetch();
+                    if ($email !== '' && post('enviar')) {
+                        $err = enviar_enlace($nuevo);
+                        aviso($err === '' ? "Compte creat. Hem enviat l’enllaç d’accés a $email." : "Compte creat, però no s’ha pogut enviar el correu: $err", $err === '' ? 'ok' : 'error');
+                    } else {
+                        aviso("Compte creat per a $nombre. Copia-li el seu enllaç d’accés (a la llista de sota).");
+                    }
                 } catch (PDOException $ex) {
                     aviso("Ja existeix l’usuari «{$usuario}».", 'error');
                 }
             }
+            break;
+
+        case 'enviar_enlace':
+            $st = $pdo->prepare('SELECT * FROM usuarios WHERE id = ?');
+            $st->execute([$id]);
+            $x = $st->fetch();
+            if (!$x || $x['email'] === '') {
+                aviso('Aquest sacerdot no té correu. Copia l’enllaç i passa-l’hi per WhatsApp o com vulguis.', 'error');
+            } else {
+                $err = enviar_enlace($x);
+                aviso($err === '' ? "Enllaç enviat a {$x['email']}." : "No s’ha pogut enviar: $err", $err === '' ? 'ok' : 'error');
+            }
+            break;
+
+        case 'nuevo_enlace':
+            $pdo->prepare('UPDATE usuarios SET token = ? WHERE id = ?')->execute([nuevo_token(), $id]);
+            if ($id === (int)$yo['id']) {
+                recordar_acceso($pdo->query('SELECT token FROM usuarios WHERE id = ' . $id)->fetchColumn());
+            }
+            aviso('Enllaç nou creat. L’antic ja no funciona: passa-li el nou.');
             break;
 
         case 'editar_usuario':
@@ -251,12 +281,13 @@ cabecera('Administració', 'admin');
     <input type="hidden" name="volver" value="admin.php?s=sacerdotes">
     <label>Nom que veuran els altres <input name="nombre" placeholder="Mn. Joan" required></label>
     <label>Usuari per entrar <input name="usuario" placeholder="joan" autocapitalize="none" required></label>
-    <label>Correu (opcional) <input type="email" name="email"></label>
-    <label>Contrasenya inicial <input name="clave" minlength="8" required value="<?= e(substr(str_replace(['+', '/', '='], '', base64_encode(random_bytes(9))), 0, 10)) ?>"></label>
+    <label>Correu <input type="email" name="email"></label>
+    <label class="check"><input type="checkbox" name="enviar" value="1" checked> Enviar-li ara l’enllaç d’accés per correu</label>
     <label class="check"><input type="checkbox" name="es_admin" value="1"> També administrador</label>
+    <label>Contrasenya (només per a administradors; opcional) <input name="clave" minlength="8" autocomplete="new-password"></label>
     <button class="btn">Crear el compte</button>
   </form>
-  <p class="nota">Cadascú pot canviar després la seva contrasenya a «El meu compte».</p>
+  <p class="nota">Cada sacerdot entra amb el seu <strong>enllaç personal</strong>, sense contrasenya. El trobaràs a la llista de sota per copiar-lo o enviar-lo.</p>
 </section>
 
 <section class="tarjeta">
@@ -287,6 +318,21 @@ cabecera('Administració', 'admin');
           <span class="meta"><?= (int)$x['proximas'] ?> properes</span>
           <?php if ($x['activo'] && $x['email'] === ''): ?><span class="etq etq-avis">Sense correu</span><?php elseif ($x['activo'] && !$x['avisos']): ?><span class="etq etq-gris">Sense avisos</span><?php endif; ?>
         </div>
+        <?php if ($x['activo']): ?>
+        <div class="enlace-acceso">
+          <input readonly value="<?= e(enlace_acceso($x)) ?>" onclick="this.select()" aria-label="Enllaç d’accés de <?= e($x['nombre']) ?>">
+          <button type="button" class="btn btn-sec btn-peq" onclick="copiarEnlace(this)">Copiar l’enllaç</button>
+          <form method="post" class="en-linea">
+            <?= csrf_campo() ?>
+            <input type="hidden" name="id" value="<?= (int)$x['id'] ?>">
+            <input type="hidden" name="volver" value="admin.php?s=sacerdotes">
+            <?php if ($x['email'] !== ''): ?>
+              <button class="btn btn-sec btn-peq" name="accion" value="enviar_enlace">Enviar per correu</button>
+            <?php endif; ?>
+            <button class="btn btn-sec btn-peq" name="accion" value="nuevo_enlace" onclick="return confirm('L’enllaç actual deixarà de funcionar (també als dispositius on ja ha entrat). Continuar?')">Enllaç nou</button>
+          </form>
+        </div>
+        <?php endif; ?>
         <details>
           <summary>Editar</summary>
           <form method="post" class="form form-rejilla">
@@ -307,14 +353,24 @@ cabecera('Administració', 'admin');
             <input type="hidden" name="accion" value="clave_usuario">
             <input type="hidden" name="id" value="<?= (int)$x['id'] ?>">
             <input type="hidden" name="volver" value="admin.php?s=sacerdotes">
-            <label>Contrasenya nova <input name="clave" minlength="8" required></label>
-            <button class="btn btn-sec">Canviar la contrasenya</button>
+            <label>Contrasenya (només cal per als administradors) <input name="clave" minlength="8" required autocomplete="new-password"></label>
+            <button class="btn btn-sec">Posar aquesta contrasenya</button>
           </form>
         </details>
       </div>
     <?php endforeach; ?>
   </div>
 </section>
+
+<script>
+function copiarEnlace(b) {
+  var i = b.parentNode.querySelector('input');
+  i.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(function () { document.execCommand('copy'); });
+  b.textContent = 'Copiat ✓';
+  setTimeout(function () { b.textContent = 'Copiar l’enllaç'; }, 2000);
+}
+</script>
 
 <?php else: ?>
 

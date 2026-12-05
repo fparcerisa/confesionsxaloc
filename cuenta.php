@@ -77,6 +77,7 @@ cabecera('El meu compte', 'cuenta');
     </form>
   </section>
 
+  <?php if ($u['hash'] !== ''): ?>
   <section class="tarjeta">
     <h2>Canviar la contrasenya</h2>
     <form method="post" class="form">
@@ -88,5 +89,13 @@ cabecera('El meu compte', 'cuenta');
       <button class="btn">Canviar</button>
     </form>
   </section>
+  <?php else: ?>
+  <section class="tarjeta">
+    <h2>Com entro?</h2>
+    <p>Entres amb el teu <strong>enllaç personal</strong>, sense contrasenya. Aquest dispositiu ja hi entra sol.</p>
+    <p class="nota">Al mòbil, afegeix aquesta pàgina a la pantalla d’inici per tenir-la com una aplicació.
+      Si canvies de mòbil, a la pàgina «Entrar» pots demanar que t’enviem l’enllaç al correu.</p>
+  </section>
+  <?php endif; ?>
 </div>
 <?php pie();

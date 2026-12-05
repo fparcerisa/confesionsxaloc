@@ -3,7 +3,8 @@
 Aplicació web per organitzar quin sacerdot va a confessar a cada missa del col·legi (diumenges i festes de precepte).
 
 - **Pantalla inicial:** les properes misses, amb qui va a cadascuna. Les que no tenen confessor surten en taronja.
-- **Cada sacerdot** entra amb el seu usuari i prem «Hi vaig» o «No hi vaig».
+- **Cada sacerdot** entra amb el seu **enllaç personal** (sense contrasenya) i prem «Hi vaig» o «No hi vaig». El dispositiu queda recordat durant un any.
+- Si un sacerdot perd l’enllaç, a «Entrar» pot demanar que l’hi enviem per correu; l’administrador també el pot copiar, reenviar o canviar-lo per un de nou (l’antic deixa de funcionar).
 - **L’administrador** dona d’alta els comptes, canvia hores, afegeix misses especials, cancel·la períodes (vacances) i pot apuntar o treure qualsevol sacerdot.
 - **El calendari es crea sol:** tots els diumenges i les festes de precepte dels propers mesos, a les 12:30, i la Missa del Gall (24 de desembre, 18:30).
 
@@ -20,7 +21,7 @@ Està feta amb **PHP + SQLite**: no cal instal·lar cap base de dades. Les dades
 2. (Opcional) Copia `config.example.php` com a `config.php` i canvia el que vulguis: hora de la missa, festes, nom…
 3. Dona permís d’escriptura a la carpeta `data/` (per exemple, `chmod 775 data`).
 4. Obre la web al navegador. La primera vegada et demanarà que creïs el compte de l’**administrador**.
-5. A *Administració → Sacerdots*, dona d’alta els altres i passa’ls l’usuari i la contrasenya.
+5. A *Administració → Sacerdots*, dona d’alta els altres i envia’ls (o copia’ls) el seu enllaç d’accés.
 
 **Apache:** els fitxers `.htaccess` ja impedeixen que es descarreguin la base de dades i el codi intern.
 **Nginx:** afegeix això a la configuració del lloc:

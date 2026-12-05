@@ -170,6 +170,70 @@ function migrar(PDO $pdo): void
     if (!in_array('celebrante', $cols, true)) {
         $pdo->exec("ALTER TABLE eventos ADD COLUMN celebrante TEXT NOT NULL DEFAULT ''");
     }
+    // Enlace personal de acceso (sin contraseña)
+    $cols = array_column($pdo->query('PRAGMA table_info(usuarios)')->fetchAll(), 'name');
+    if (!in_array('token', $cols, true)) {
+        $pdo->exec("ALTER TABLE usuarios ADD COLUMN token TEXT NOT NULL DEFAULT ''");
+    }
+    $sinToken = $pdo->query("SELECT id FROM usuarios WHERE token = ''")->fetchAll(PDO::FETCH_COLUMN);
+    $upd = $pdo->prepare('UPDATE usuarios SET token = ? WHERE id = ?');
+    foreach ($sinToken as $id) {
+        $upd->execute([nuevo_token(), $id]);
+    }
+}
+
+// ---------- Enlace personal de acceso ----------
+const COOKIE_ACCESO = 'confxaloc_acces';
+
+function nuevo_token(): string
+{
+    return bin2hex(random_bytes(16));
+}
+
+function url_base(): string
+{
+    $u = rtrim((string)cfg('url_app', ''), '/');
+    if ($u !== '') {
+        return $u;
+    }
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    if (PHP_SAPI === 'cli') {
+        return 'http://localhost'; // posa 'url_app' a config.php perquè els correus portin l'adreça bona
+    }
+    $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    return ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir;
+}
+
+function enlace_acceso(array $u): string
+{
+    return url_base() . '/entrar.php?t=' . $u['token'];
+}
+
+function usuario_por_token(string $t): ?array
+{
+    if (!preg_match('/^[a-f0-9]{32}$/', $t)) {
+        return null;
+    }
+    $st = db()->prepare('SELECT * FROM usuarios WHERE token = ? AND activo = 1');
+    $st->execute([$t]);
+    return $st->fetch() ?: null;
+}
+
+function recordar_acceso(string $token): void
+{
+    setcookie(COOKIE_ACCESO, $token, [
+        'expires'  => time() + 60 * 60 * 24 * 365,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure'   => $GLOBALS['__https'] ?? false,
+    ]);
+}
+
+function olvidar_acceso(): void
+{
+    setcookie(COOKIE_ACCESO, '', ['expires' => time() - 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
+        'secure' => $GLOBALS['__https'] ?? false]);
 }
 
 function hay_usuarios(): bool
@@ -191,6 +255,15 @@ function usuario_actual(): ?array
         $u = $st->fetch() ?: null;
         if (!$u) {
             unset($_SESSION['uid']);
+        }
+    }
+    // Sin sesión, pero con la cookie del enlace personal: se entra solo
+    if (!$u && !empty($_COOKIE[COOKIE_ACCESO])) {
+        $u = usuario_por_token((string)$_COOKIE[COOKIE_ACCESO]);
+        if ($u) {
+            iniciar_sesion((int)$u['id']);
+        } else {
+            olvidar_acceso();
         }
     }
     return $u;

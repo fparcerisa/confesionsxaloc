@@ -121,7 +121,7 @@ function enviar_recordatorios(): array
     $pdo = db();
     $manana = (new DateTimeImmutable('tomorrow'))->format('Y-m-d');
     $st = $pdo->prepare("
-        SELECT e.id AS evento_id, e.fecha, e.hora, e.titulo, e.celebrante, e.nota, u.id AS usuario_id, u.nombre, u.email
+        SELECT e.id AS evento_id, e.fecha, e.hora, e.titulo, e.celebrante, e.nota, u.id AS usuario_id, u.nombre, u.email, u.token
         FROM turnos t
         JOIN eventos e  ON e.id = t.evento_id
         JOIN usuarios u ON u.id = t.usuario_id
@@ -170,8 +170,22 @@ function texto_recordatorio(array $p, array $companeros): string
         $t .= "\nTambé hi " . (count($companeros) === 1 ? 'va' : 'van') . ': ' . implode(', ', $companeros) . ".\n";
     }
     $t .= "\nSi finalment no hi pots anar, entra a l’aplicació i treu-te’n perquè algú altre ho pugui cobrir";
-    $t .= cfg('url_app') ? ":\n" . rtrim(cfg('url_app'), '/') . "/\n" : ".\n";
+    $t .= ":\n" . enlace_acceso($p) . "\n";
     $t .= "\nGràcies!\n\n— " . cfg('nombre', 'Confessions') . "\n"
        . "(Pots deixar de rebre aquests avisos a «El meu compte».)\n";
     return $t;
+}
+
+/** Envía al sacerdote su enlace personal de acceso. Devuelve '' si ha ido bien. */
+function enviar_enlace(array $u): string
+{
+    $t = "Hola, {$u['nombre']}:\n\n"
+       . "Aquest és el teu enllaç personal per entrar a l’aplicació de confessions:\n\n"
+       . enlace_acceso($u) . "\n\n"
+       . "Obre’l des del mòbil o l’ordinador: hi entraràs sense contrasenya i, des d’aleshores,\n"
+       . "aquell dispositiu hi tornarà a entrar sol.\n"
+       . "Consell: al mòbil, un cop dins, afegeix la pàgina a la pantalla d’inici.\n\n"
+       . "No el reenviïs: qui el tingui pot entrar al teu nom.\n\n"
+       . '— ' . cfg('nombre', 'Confessions') . "\n";
+    return enviar_correo($u['email'], 'El teu enllaç per entrar · ' . cfg('nombre', 'Confessions'), $t);
 }
